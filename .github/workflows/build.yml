@@ -54,6 +54,7 @@ jobs:
         cd ksrc
         MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang"
         make $MAKE_ARGS gki_defconfig
+        scripts/kconfig/merge_config.sh -m .config arch/arm64/configs/vendor/parrot_GKI.config
         scripts/kconfig/merge_config.sh -m .config arch/arm64/configs/vendor/garnet_GKI.config
         scripts/kconfig/merge_config.sh -m .config ../configs/${FRAGMENT}.config
         make $MAKE_ARGS olddefconfig
