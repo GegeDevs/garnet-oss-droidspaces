@@ -6,7 +6,7 @@ on:
       variant:
         description: 'macvlan = MACVLAN=y only (kABI safe, vendor modules still load). full = + CFS_BANDWIDTH + CGROUP_PIDS (kABI changes, needs rebuilt vendor modules)'
         type: choice
-        options: [macvlan, pids, cfs, cfs-nowalt, full]
+        options: [macvlan, pids, cfs, cfs-nowalt, cfs-clang21, full]
         default: macvlan
 
 jobs:
@@ -40,11 +40,22 @@ jobs:
         make kernelversion
 
     - name: Download Neutron clang
+      if: ${{ !contains(inputs.variant, 'clang21') }}
       run: |
         wget -qO clang.tar.zst https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst
         mkdir clang
         tar -I zstd -xf clang.tar.zst -C clang
         rm clang.tar.zst
+        echo "$PWD/clang/bin" >> "$GITHUB_PATH"
+
+    - name: Download AOSP clang r563880c (Android clang 21.0.0, same as device #2)
+      if: ${{ contains(inputs.variant, 'clang21') }}
+      run: |
+        curl -sL -o clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android16-qpr2-release/clang-r563880c.tar.gz"
+        mkdir clang
+        tar -xzf clang.tar.gz -C clang
+        rm clang.tar.gz
+        ./clang/bin/clang --version
         echo "$PWD/clang/bin" >> "$GITHUB_PATH"
 
     - name: Configure kernel
