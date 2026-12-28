@@ -6,7 +6,7 @@ on:
       variant:
         description: 'macvlan = MACVLAN=y only (kABI safe, vendor modules still load). full = + CFS_BANDWIDTH + CGROUP_PIDS (kABI changes, needs rebuilt vendor modules)'
         type: choice
-        options: [macvlan, pids, full]
+        options: [macvlan, pids, cfs, full]
         default: macvlan
 
 jobs:
