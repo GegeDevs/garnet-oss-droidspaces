@@ -6,7 +6,7 @@ on:
       variant:
         description: 'macvlan = MACVLAN=y only (kABI safe, vendor modules still load). full = + CFS_BANDWIDTH + CGROUP_PIDS (kABI changes, needs rebuilt vendor modules)'
         type: choice
-        options: [macvlan, full]
+        options: [macvlan, pids, full]
         default: macvlan
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
 
     - name: Configure kernel
       env:
-        FRAGMENT: ${{ inputs.variant == 'full' && 'full' || 'droidspaces' }}
+        FRAGMENT: ${{ inputs.variant }}
       run: |
         cd ksrc
         MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang"
