@@ -1,0 +1,78 @@
+name: Build garnet OSS kernel with Droidspaces options
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'macvlan = MACVLAN=y only (kABI safe, vendor modules still load). full = + CFS_BANDWIDTH + CGROUP_PIDS (kABI changes, needs rebuilt vendor modules)'
+        type: choice
+        options: [macvlan, full]
+        default: macvlan
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install system dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bc bison build-essential flex git libelf-dev libssl-dev \
+          libxml2-utils lz4 python3 rsync unzip zip zstd cpio gcc-aarch64-linux-gnu
+
+    - name: Clone kernel source (OSS, ksun-susfs branch)
+      run: |
+        git clone --depth 1 -b ksun-susfs https://github.com/Fleur-Project/android_kernel_xiaomi_sm7435 ksrc
+        cd ksrc
+        git submodule update --init --recursive --depth 1
+        git log --oneline -3
+        make kernelversion
+
+    - name: Download Neutron clang
+      run: |
+        wget -qO clang.tar.zst https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst
+        mkdir clang
+        tar -I zstd -xf clang.tar.zst -C clang
+        rm clang.tar.zst
+        echo "$PWD/clang/bin" >> "$GITHUB_PATH"
+
+    - name: Configure kernel
+      env:
+        FRAGMENT: ${{ inputs.variant == 'full' && 'full' || 'droidspaces' }}
+      run: |
+        cd ksrc
+        MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang"
+        make $MAKE_ARGS gki_defconfig
+        scripts/kconfig/merge_config.sh -m .config arch/arm64/configs/vendor/garnet_GKI.config
+        scripts/kconfig/merge_config.sh -m .config ../configs/${FRAGMENT}.config
+        make $MAKE_ARGS olddefconfig
+        grep -E "CONFIG_(MACVLAN|CFS_BANDWIDTH|CGROUP_PIDS|LOCALVERSION|KSU|KSU_SUSFS)=" .config
+
+    - name: Build kernel Image
+      run: |
+        cd ksrc
+        export KBUILD_BUILD_USER="build-user"
+        export KBUILD_BUILD_HOST="build-host"
+        make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang Image
+        ls -la arch/arm64/boot/Image
+
+    - name: Package AnyKernel3 zip
+      run: |
+        KVER=$(cd ksrc && make -s ARCH=arm64 kernelversion)
+        git clone --depth 1 -b master https://github.com/GegeDevs/AnyKernel3.git AnyKernel3
+        cp ksrc/arch/arm64/boot/Image AnyKernel3/Image
+        sed -i "s/^kernel.string=.*/kernel.string=GegeDevs AK3 Compiled (${KVER} Droidspaces ${{ inputs.variant }})/" AnyKernel3/anykernel.sh
+        cd AnyKernel3
+        rm -f README.md
+        zip -r9 "../FleurX-OSS-Droidspaces-${KVER}-${{ inputs.variant }}.zip" * -x .git README.md
+        cd ..
+        ls -la FleurX-OSS-Droidspaces-*.zip
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: FleurX-OSS-Droidspaces-${{ inputs.variant }}
+        path: FleurX-OSS-Droidspaces-*.zip
+        if-no-files-found: error
