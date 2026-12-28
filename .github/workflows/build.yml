@@ -23,6 +23,14 @@ jobs:
         sudo apt-get install -y bc bison build-essential flex git libelf-dev libssl-dev \
           libxml2-utils lz4 python3 rsync unzip zip zstd cpio gcc-aarch64-linux-gnu
 
+    - name: Add swap (full LTO link needs >16GB RAM)
+      run: |
+        sudo fallocate -l 24G /mnt/swapfile
+        sudo chmod 600 /mnt/swapfile
+        sudo mkswap /mnt/swapfile
+        sudo swapon /mnt/swapfile
+        free -h
+
     - name: Clone kernel source (OSS, ksun-susfs branch)
       run: |
         git clone --depth 1 -b ksun-susfs https://github.com/Fleur-Project/android_kernel_xiaomi_sm7435 ksrc
